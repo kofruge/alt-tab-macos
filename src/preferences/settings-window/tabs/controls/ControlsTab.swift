@@ -178,8 +178,10 @@ class ControlsTab {
             applyActiveShortcutPreferences()
             (0..<Preferences.shortcutCount).forEach { initializeShortcutRecorderState($0) }
             refreshShortcutUi()
+            AppearanceTab.refreshTitlesListDensityAvailability()
         case "nextWindowGesture":
             refreshGestureRow()
+            AppearanceTab.refreshTitlesListDensityAvailability()
         case let k where isShortcutPreferenceKey(k):
             let i = Preferences.nameToIndex(k)
             if i < Preferences.shortcutCount {

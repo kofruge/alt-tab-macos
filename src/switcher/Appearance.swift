@@ -8,6 +8,7 @@ class Appearance {
     static var windowCornerRadius = CGFloat(1000)
     static var cellCornerRadius = CGFloat(1000)
     static var edgeInsetsSize = CGFloat(1000)
+    static var edgeInsetsVertical = CGFloat(1000)
     static var maxWidthOnScreen = CGFloat(1000)
     static var rowsCount = CGFloat(1000)
     static var iconSize = CGFloat(1000)
@@ -17,10 +18,10 @@ class Appearance {
     static var windowMaxWidthInRow = CGFloat(1000)
 
     // size: constants
-    /// What: Maximum proportion of visible screen height the switcher panel is allowed to occupy (96%).
+    /// What: Maximum proportion of usable screen height the switcher panel is allowed to occupy (default 96%).
     /// Why: Permits high-density single-column lists (mini-mode) to maximize visible item count without clipping the menu bar or dock.
-    static let maxHeightOnScreen = CGFloat(0.96)
-    static let interCellPadding = CGFloat(1)
+    static var maxHeightOnScreen = TitlesDensityLayout.defaultMaxHeightOnScreen
+    static var interCellPadding = TitlesDensityLayout.defaultInterCellPadding
     static let intraCellPadding = CGFloat(5)
     /// What: Spacing between the application icon and the title label (4 pt).
     /// Why: Provides tailored legibility and proportional spacing in compact titles-style list rows.
@@ -96,10 +97,14 @@ class Appearance {
 
     private static func thumbnailsSize(_ isHorizontalScreen: Bool, _ size: AppearanceSizePreference) {
         hideThumbnails = false
+        maxHeightOnScreen = TitlesDensityLayout.defaultMaxHeightOnScreen
+        interCellPadding = TitlesDensityLayout.defaultInterCellPadding
+        highlightBorderWidth = 3
         windowPadding = 18
         windowCornerRadius = 23
         cellCornerRadius = 10
         edgeInsetsSize = 12
+        edgeInsetsVertical = 12
         if #available(macOS 26.0, *) {
             windowPadding = 28
             windowCornerRadius = 43
@@ -125,6 +130,9 @@ class Appearance {
 
     private static func appIconsSize(_ size: AppearanceSizePreference) {
         hideThumbnails = true
+        maxHeightOnScreen = TitlesDensityLayout.defaultMaxHeightOnScreen
+        interCellPadding = TitlesDensityLayout.defaultInterCellPadding
+        highlightBorderWidth = 3
         windowPadding = 25
         windowCornerRadius = 23
         cellCornerRadius = 10
@@ -132,6 +140,7 @@ class Appearance {
         if #available(macOS 26.0, *) {
             edgeInsetsSize = 6
         }
+        edgeInsetsVertical = edgeInsetsSize
         windowMinWidthInRow = 0.04
         windowMaxWidthInRow = 0.3
         rowsCount = 1
@@ -169,28 +178,52 @@ class Appearance {
     ///   optimized for rapid window scanning and keyboard/scroll wheel navigation.
     private static func titlesSize(_ size: AppearanceSizePreference) {
         hideThumbnails = true
-        windowPadding = 8
+        maxHeightOnScreen = TitlesDensityLayout.defaultMaxHeightOnScreen
+        windowPadding = TitlesDensityLayout.defaultWindowPadding
         windowCornerRadius = 10
         cellCornerRadius = 4
-        edgeInsetsSize = 3
+        interCellPadding = TitlesDensityLayout.defaultInterCellPadding
+        edgeInsetsSize = TitlesDensityLayout.defaultHorizontalEdgeInset
+        edgeInsetsVertical = TitlesDensityLayout.defaultVerticalEdgeInset
+        highlightBorderWidth = TitlesDensityLayout.defaultHighlightBorderWidth
         windowMinWidthInRow = 0.5
         windowMaxWidthInRow = 0.95
         rowsCount = 1
+        let baseSize: TitlesBaseSize
         switch size {
-            case .small:
-                iconSize = 16
-                fontHeight = 12
-            case .medium:
-                iconSize = 18
-                fontHeight = 13
-            case .large, .auto:
-                iconSize = 20
-                fontHeight = 13.5
+            case .small: baseSize = .small
+            case .medium: baseSize = .medium
+            case .large, .auto: baseSize = .large
         }
+        iconSize = baseSize.baseIconSize
+        fontHeight = baseSize.baseFontHeight
+    }
+
+    /// Returns the system font used by `.titles` tiles at a given point size.
+    static func titlesFont(ofSize size: CGFloat) -> NSFont {
+        if #available(macOS 26.0, *) {
+            return NSFont.systemFont(ofSize: size, weight: .medium)
+        }
+        return NSFont.systemFont(ofSize: size)
+    }
+
+    /// Applies resolved progressive density metrics for `.titles` mode without resetting style invariants.
+    static func applyTitlesDensity(_ metrics: TitlesDensityLayout.Metrics) {
+        maxHeightOnScreen = metrics.maxHeightOnScreen
+        windowPadding = metrics.windowPadding
+        interCellPadding = metrics.interCellPadding
+        edgeInsetsSize = metrics.horizontalEdgeInset
+        edgeInsetsVertical = metrics.verticalEdgeInset
+        highlightBorderWidth = metrics.highlightBorderWidth
+        iconSize = metrics.iconSize
+        fontHeight = metrics.fontHeight
+        font = titlesFont(ofSize: metrics.fontHeight)
     }
 
     private static func updateFont() {
-        if #available(macOS 26.0, *) {
+        if currentStyle == .titles {
+            font = titlesFont(ofSize: fontHeight)
+        } else if #available(macOS 26.0, *) {
             font = NSFont.systemFont(ofSize: fontHeight, weight: currentStyle == .appIcons ? .semibold : .medium)
         } else {
             font = NSFont.systemFont(ofSize: fontHeight)

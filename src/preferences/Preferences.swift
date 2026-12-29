@@ -25,6 +25,7 @@ class Preferences {
             "windowDisplayDelay": "100",
             "appearanceStyle": AppearanceStylePreference.thumbnails.indexAsString,
             "appearanceSize": AppearanceSizePreference.auto.indexAsString,
+            "titlesListDensity": TitlesListDensityPreference.default.indexAsString,
             "appearanceTheme": AppearanceThemePreference.system.indexAsString,
             "showOnScreen": ShowOnScreenPreference.active.indexAsString,
             "titleTruncation": TitleTruncationPreference.end.indexAsString,
@@ -161,6 +162,7 @@ class Preferences {
     // macro values
     static var appearanceStyle: AppearanceStylePreference { ProGatedPreferences.appearanceStyle.read() }
     static var appearanceSize: AppearanceSizePreference { ProGatedPreferences.appearanceSize.read() }
+    static var titlesListDensity: TitlesListDensityPreference { CachedUserDefaults.macroPref("titlesListDensity", TitlesListDensityPreference.allCases) }
     static var appearanceTheme: AppearanceThemePreference { CachedUserDefaults.macroPref("appearanceTheme", AppearanceThemePreference.allCases) }
     static var showOnScreen: ShowOnScreenPreference { CachedUserDefaults.macroPref("showOnScreen", ShowOnScreenPreference.allCases) }
     static var titleTruncation: TitleTruncationPreference { CachedUserDefaults.macroPref("titleTruncation", TitleTruncationPreference.allCases) }
@@ -381,6 +383,16 @@ class Preferences {
         return CachedUserDefaults.bool(indexToName("previewFocusedWindowOverride", index))
     }
 
+    /// True when the global appearance style or any active shortcut/gesture override resolves to `.titles`.
+    static var anyActiveTriggerUsesTitlesStyle: Bool {
+        TitlesDensityLayout.anyTriggerUsesTitles(
+            globalStyleIsTitles: appearanceStyle == .titles,
+            activeShortcutStylesAreTitles: (0..<shortcutCount).map { effectiveAppearanceStyle($0) == .titles },
+            gestureEnabled: nextWindowGesture != .disabled,
+            gestureStyleIsTitles: effectiveAppearanceStyle(gestureIndex) == .titles
+        )
+    }
+
     /// captures aren't tied to a specific shortcut, so anything sized or routed for Preview
     /// must consider every slot's effective setting
     static var anyShortcutUsesPreview: Bool {
@@ -534,7 +546,20 @@ class CachedUserDefaults {
     }
 
     static func macroPref<A>(_ key: String, _ macroPreferences: [A]) -> A {
-        return getThenConvertOrReset(key, { s in Int(s).flatMap { macroPreferences[safe: $0] } })
+        return getThenConvertOrReset(key, { s in
+            if let index = Int(s), let value = macroPreferences[safe: index] {
+                return value
+            }
+            if let parseable = macroPreferences.first as? any StringParseableMacroPreference,
+               let parsed = parseFromString(parseable, s) as? A {
+                return parsed
+            }
+            return nil
+        })
+    }
+
+    private static func parseFromString<T: StringParseableMacroPreference>(_ witness: T, _ value: String) -> Any? {
+        T.fromPreferenceString(value)
     }
 
     /// some UI elements (e.g. dropdown, radios) need an int. We find the right int from the MacroPreference index

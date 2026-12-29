@@ -185,6 +185,9 @@
 "Applies in other Appearances" = "Applies in other Appearances";
 
 /* No comment provided by engineer. */
+"Applies to the Titles style. When the list overflows your screen height, More tightens vertical spacing first and scales down to 11pt text and 14pt icons if needed; Most scales down to 10pt text and 12pt icons. Taller displays are never capped." = "Applies to the Titles style. When the list overflows your screen height, More tightens vertical spacing first and scales down to 11pt text and 14pt icons if needed; Most scales down to 10pt text and 12pt icons. Taller displays are never capped.";
+
+/* No comment provided by engineer. */
 "Arrow keys" = "Arrow keys";
 
 /* No comment provided by engineer. */
@@ -207,6 +210,9 @@
 
 /* No comment provided by engineer. */
 "Automatic activation failed" = "Automatic activation failed";
+
+/* No comment provided by engineer. */
+"Available when using the Titles appearance style" = "Available when using the Titles appearance style";
 
 /* No comment provided by engineer. */
 "Brief description of the bug" = "Brief description of the bug";
@@ -303,6 +309,9 @@
 
 /* Menubar option */
 "Debug tools" = "Debug tools";
+
+/* No comment provided by engineer. */
+"Default" = "Default";
 
 /* Name of the Accessibility permission since macOS 27: the first half of \"Device Control and Data Access\", as System Settings shows it */
 "Device Control" = "Device Control";
@@ -483,6 +492,9 @@
 "Manage activations, view receipts, etc" = "Manage activations, view receipts, etc";
 
 /* No comment provided by engineer. */
+"Max list items" = "Max list items";
+
+/* No comment provided by engineer. */
 "Maybe later" = "Maybe later";
 
 /* No comment provided by engineer. */
@@ -499,6 +511,12 @@
 
 /* No comment provided by engineer. */
 "Miscellaneous" = "Miscellaneous";
+
+/* No comment provided by engineer. */
+"More" = "More";
+
+/* No comment provided by engineer. */
+"Most" = "Most";
 
 /* LetsMove replacement alert */
 "Move to Applications Folder" = "Move to Applications Folder";

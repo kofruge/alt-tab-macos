@@ -109,8 +109,25 @@ extension NSScreen {
         return nil
     }
 
+    /// Returns the screen frame excluding the Dock, menu bar, and hardware notch.
+    ///
+    /// - What: Clamps the top edge below both `safeAreaInsets.top` and the system menu bar height.
+    /// - Why: `visibleFrame` omits the menu bar when "Automatically hide and show the menu bar" is
+    ///   enabled, which would allow a tall switcher panel to overlap the notch or auto-hidden menu bar.
+    func safeUsableFrame() -> CGRect {
+        let menuBarHeight = Thread.isMainThread
+            ? max(TitlesDensityLayout.minimumMenuBarHeight, NSStatusBar.system.thickness)
+            : TitlesDensityLayout.minimumMenuBarHeight
+        return TitlesDensityLayout.safeUsableFrame(
+            frame: frame,
+            visibleFrame: visibleFrame,
+            safeAreaTopInset: safeAreaInsets.top,
+            menuBarHeight: menuBarHeight
+        )
+    }
+
     func repositionPanel(_ window: NSWindow) {
-        let screenFrame = visibleFrame
+        let screenFrame = safeUsableFrame()
         let panelFrame = window.frame
         let x = screenFrame.minX + max(screenFrame.width - panelFrame.width, 0) * 0.5
         let y = screenFrame.minY + max(screenFrame.height - panelFrame.height, 0) * 0.5

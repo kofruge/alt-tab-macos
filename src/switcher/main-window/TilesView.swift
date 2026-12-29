@@ -295,16 +295,21 @@ class TilesView {
     /// titled with a multi-line string made every tile in the grid that much taller and pushed the
     /// thumbnails down inside them (#6010). `WindowTitle` keeps such a string out of the model; this keeps
     /// the metric out of reach of whatever does get in.
+    private static var lastCachedFontHeight = CGFloat(-1)
+    private static var lastCachedIconSize = CGFloat(-1)
     private static let labelHeightProbe = TileTitleView(font: Appearance.font)
 
-    static func labelLineHeight() -> CGFloat {
-        labelHeightProbe.font = Appearance.font
+    static func labelLineHeight(for font: NSFont = Appearance.font) -> CGFloat {
+        labelHeightProbe.font = font
         labelHeightProbe.stringValue = "Ag"
         return labelHeightProbe.cell!.cellSize.height
     }
 
     static func updateCachedSizes() {
         guard let firstView = TilesView.recycledViews.first else { return }
+        if Appearance.fontHeight != lastCachedFontHeight {
+            firstView.statusIcons.reapplyAppearance()
+        }
         layoutCache.labelHeight = labelLineHeight()
         let iconCellSize = firstView.statusIcons.iconCellSize
         layoutCache.iconWidth = iconCellSize.width
@@ -313,6 +318,8 @@ class TilesView {
         TileFontIconView.symbolCache.removeAll()
         let spaceNumberStrings = (0...19).map { StatusIconsView.symbolForSpace($0) }
         TileFontIconView.warmCaches(symbols: [.circledPlusSign, .circledMinusSign, .circledSlashSign, .circledStar], extraStrings: spaceNumberStrings, size: Appearance.fontHeight, color: Appearance.fontColor)
+        lastCachedFontHeight = Appearance.fontHeight
+        lastCachedIconSize = Appearance.iconSize
     }
 
     static func updateBackgroundView() {
@@ -451,8 +458,24 @@ class TilesView {
     }
 
     static func updateItemsAndLayout(_ preservedScrollOrigin: CGPoint?) {
+        let activeIndex = SwitcherSession.activeShortcutIndex
+        let style = Preferences.effectiveAppearanceStyle(activeIndex)
+        let effectiveSize = Preferences.effectiveAppearanceSize(activeIndex)
         var widthMax = TilesPanel.maxThumbnailsWidth().rounded()
-        if Preferences.effectiveAppearanceSize(SwitcherSession.activeShortcutIndex) == .auto {
+        if style == .titles {
+            // Reset to uncompressed base metrics first so shrinking a list (via search or closed windows) restores normal spacing.
+            Appearance.applySize(effectiveSize == .auto ? .large : effectiveSize)
+            syncCachedSizesIfAppearanceChanged()
+            widthMax = TilesPanel.maxThumbnailsWidth().rounded()
+            if effectiveSize == .auto {
+                resolveAutoSize(widthMax)
+                syncCachedSizesIfAppearanceChanged()
+                widthMax = TilesPanel.maxThumbnailsWidth().rounded()
+            }
+            applyTitlesDensityIfNeeded(effectiveSize: effectiveSize)
+            syncCachedSizesIfAppearanceChanged()
+            widthMax = TilesPanel.maxThumbnailsWidth().rounded()
+        } else if effectiveSize == .auto {
             resolveAutoSize(widthMax)
             Self.updateCachedSizes()
             widthMax = TilesPanel.maxThumbnailsWidth().rounded()
@@ -661,6 +684,37 @@ class TilesView {
         if Preferences.trackpadHapticFeedbackEnabled {
             NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .default)
         }
+    }
+
+    private static func syncCachedSizesIfAppearanceChanged() {
+        guard Appearance.fontHeight != lastCachedFontHeight || Appearance.iconSize != lastCachedIconSize else { return }
+        Self.updateCachedSizes()
+    }
+
+    private static func applyTitlesDensityIfNeeded(effectiveSize: AppearanceSizePreference) {
+        let densityMode = Preferences.titlesListDensity.densityMode
+        guard densityMode != .default else { return }
+        let baseSize: TitlesBaseSize
+        switch Appearance.resolvedSize {
+            case .small: baseSize = .small
+            case .medium: baseSize = .medium
+            case .large, .auto: baseSize = .large
+        }
+        let visibleCount = Windows.list.reduce(0) { $0 + (Windows.shouldDisplay($1) ? 1 : 0) }
+        let searchReservedHeight: CGFloat = searchMode == .off ? 0 : searchBarHeight() + 10
+        let usableHeight = NSScreen.preferred.safeUsableFrame().height
+        let metrics = TitlesDensityLayout.resolve(
+            TitlesDensityLayout.Input(
+                mode: densityMode,
+                baseSize: baseSize,
+                allowTypographyScaling: effectiveSize == .auto || effectiveSize == .small,
+                visibleItemCount: visibleCount,
+                usableScreenHeight: usableHeight,
+                searchReservedHeight: searchReservedHeight
+            ),
+            measureLabelHeight: { TilesView.labelLineHeight(for: Appearance.titlesFont(ofSize: $0)) }
+        )
+        Appearance.applyTitlesDensity(metrics)
     }
 
     private static func resolveAutoSize(_ widthMax: CGFloat) {

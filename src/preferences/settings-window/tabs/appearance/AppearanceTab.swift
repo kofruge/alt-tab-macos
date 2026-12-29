@@ -386,9 +386,12 @@ class AppearanceTab: NSObject {
     // (the per-shortcut override pane) can reference the same string for each conceptual
     // setting instead of re-`NSLocalizedString`-ing them.
     static let labelSize = NSLocalizedString("Size", comment: "")
+    static let labelMaxListItems = NSLocalizedString("Max list items", comment: "")
     static let labelTheme = NSLocalizedString("Theme", comment: "")
     static let labelShortcutStyle = NSLocalizedString("After keys are released", comment: "")
     static let labelPreviewSelectedWindow = NSLocalizedString("Preview selected window", comment: "")
+    private static let maxListItemsInfoText = NSLocalizedString("Applies to the Titles style. When the list overflows your screen height, More tightens vertical spacing first and scales down to 11pt text and 14pt icons if needed; Most scales down to 10pt text and 12pt icons. Taller displays are never capped.", comment: "")
+    private static let maxListItemsDisabledTooltip = NSLocalizedString("Available when using the Titles appearance style", comment: "")
 
     static var customizeStyleButton: NSButton!
     static var animationsButton: NSButton!
@@ -401,6 +404,8 @@ class AppearanceTab: NSObject {
     private static var autoSegmentOverlayRef: ProBadgeView.SegmentOverlay?
     private static weak var shortcutStyleControlRef: NSSegmentedControl?
     private static var shortcutStyleSegmentOverlayRef: ProBadgeView.SegmentOverlay?
+    private static weak var titlesListDensityControlRef: NSSegmentedControl?
+    private static weak var titlesListDensityLabelRef: LightLabel?
     private static var proLockObserver: NSObjectProtocol?
 
     /// One icon button per overridable preference, parked at the trailing edge of each row (same
@@ -435,6 +440,8 @@ class AppearanceTab: NSObject {
         animationsSheet = nil
         autoSegmentOverlayRef = nil
         shortcutStyleSegmentOverlayRef = nil
+        titlesListDensityControlRef = nil
+        titlesListDensityLabelRef = nil
         overrideInfoIcons.removeAll()
     }
 
@@ -491,6 +498,15 @@ class AppearanceTab: NSObject {
         }
         table.addRow(leftText: AppearanceTab.labelSize,
             rightViews: [sizeControl, makeOverrideIcon("appearanceSizeOverride")])
+        let densityControl = LabelAndControl.makeSegmentedControl("titlesListDensity", TitlesListDensityPreference.allCases, segmentWidth: 105)
+        let densityInfoButton = LabelAndControl.makeInfoButton(
+            searchableTooltipTexts: [Self.maxListItemsInfoText],
+            onMouseEntered: { event, view in Popover.shared.show(event: event, positioningView: view, message: Self.maxListItemsInfoText) },
+            onMouseExited: { _, _ in Popover.shared.hide() }
+        )
+        let densityRow = table.addRow(leftText: AppearanceTab.labelMaxListItems, rightViews: [densityInfoButton, densityControl])
+        titlesListDensityControlRef = densityControl
+        titlesListDensityLabelRef = densityRow.leftViews?.first as? LightLabel
         table.addRow(leftText: AppearanceTab.labelTheme,
             rightViews: [LabelAndControl.makeSegmentedControl("appearanceTheme", AppearanceThemePreference.allCases, segmentWidth: 105, extraAction: { _ in
                 ControlsTab.syncOverrideControlsToGlobal()
@@ -542,12 +558,21 @@ class AppearanceTab: NSObject {
             for (overrideBaseName, globalKey) in Preferences.overrideToGlobalKey {
                 refreshOverrideInfoIcon(overrideBaseName, globalKey)
             }
+            refreshTitlesListDensityAvailability()
         }
         if let window = SettingsWindow.shared {
             window.preserveScrollPosition(during: refresh)
         } else {
             refresh()
         }
+    }
+
+    /// Enables `Max list items` whenever global style or any active shortcut/gesture override uses `.titles`.
+    static func refreshTitlesListDensityAvailability() {
+        let enabled = Preferences.anyActiveTriggerUsesTitlesStyle
+        titlesListDensityControlRef?.isEnabled = enabled
+        titlesListDensityControlRef?.toolTip = enabled ? nil : Self.maxListItemsDisabledTooltip
+        titlesListDensityLabelRef?.textColor = enabled ? .labelColor : .disabledControlTextColor
     }
 
     @objc static func overrideInfoClicked(_ sender: NSButton) {
@@ -715,6 +740,7 @@ class AppearanceTab: NSObject {
             control.selectedSegment = storedShortcut.index
             refreshShortcutStyleSegmentAppearance(control)
         }
+        refreshTitlesListDensityAvailability()
     }
 
 

@@ -10,6 +10,7 @@ class PreferencesEvents {
     private static let preferencesRequiringUiReset = [
         "appearanceStyle",
         "appearanceSize",
+        "titlesListDensity",
         "appearanceTheme",
         "showOnScreen",
     ]

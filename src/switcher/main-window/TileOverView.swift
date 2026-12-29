@@ -103,7 +103,7 @@ class TileOverView: FlippedView {
         guard let documentView = superview else { return nil }
         for case let view as TileView in documentView.subviews {
             let frame = view.frame
-            let expandedFrame = CGRect(x: frame.minX - (App.shared.userInterfaceLayoutDirection == .leftToRight ? 0 : 1), y: frame.minY, width: frame.width + 1, height: frame.height + 1)
+            let expandedFrame = CGRect(x: frame.minX - (App.shared.userInterfaceLayoutDirection == .leftToRight ? 0 : 1), y: frame.minY, width: frame.width + 1, height: frame.height + Appearance.interCellPadding)
             if expandedFrame.contains(location) {
                 return view
             }

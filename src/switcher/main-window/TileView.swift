@@ -32,6 +32,8 @@ class TileView: FlippedView {
     var isLastInRow = false
     var indexInRow = 0
     var numberOfViewsInRow = 0
+    private var appliedFontHeight = CGFloat(-1)
+    private var appliedIconSize = CGFloat(-1)
 
     // for VoiceOver cursor; gate on window != nil so recycled TileViews not in the
     // current hierarchy are skipped by AppKit's key-view loop walker (called e.g.
@@ -82,6 +84,7 @@ class TileView: FlippedView {
         window_ = element
         label.toolTip = nil
         applyCurrentStyle()
+        syncTypographyAndIconMetricsIfNeeded()
         updateValues(element, index)
         updateSizes(newHeight)
         updatePositions()
@@ -151,6 +154,8 @@ class TileView: FlippedView {
         TileView.disableImplicitLayerAnimations(on: windowlessAppIndicator)
         TileView.disableImplicitLayerAnimations(on: dockLabelIcon)
         applyShadows()
+        appliedFontHeight = Appearance.fontHeight
+        appliedIconSize = Appearance.iconSize
     }
 
     /// Re-apply every appearance-baked value on the long-lived subviews so a recycled tile can be
@@ -167,6 +172,24 @@ class TileView: FlippedView {
         rebuildDockLabelIcon()
         applyShadows()
         applyCurrentStyle()
+        appliedFontHeight = Appearance.fontHeight
+        appliedIconSize = Appearance.iconSize
+    }
+
+    /// Refreshes label font, status-icon measurements, and dock-badge geometry when progressive
+    /// density scaling adjusts `Appearance.fontHeight` or `Appearance.iconSize` mid-session.
+    private func syncTypographyAndIconMetricsIfNeeded() {
+        if appliedFontHeight != Appearance.fontHeight {
+            label.reapplyAppearance()
+            statusIcons.reapplyAppearance()
+            windowlessAppIndicator.reapplyAppearance()
+            appliedFontHeight = Appearance.fontHeight
+        }
+        if appliedIconSize != Appearance.iconSize {
+            rebuildDockLabelIcon()
+            dockLabelIcon.shadow = TileView.makeShadow(Appearance.imagesShadowColor)
+            appliedIconSize = Appearance.iconSize
+        }
     }
 
     private func applyShadows() {
@@ -587,46 +610,57 @@ class TileView: FlippedView {
     /// - Parameter newWidth: Target width in points to assign to the tile.
     func updateWidthForDynamicTitles(_ newWidth: CGFloat) {
         assignIfDifferent(&frame.size.width, newWidth)
-        let edgeInsets = Appearance.edgeInsetsSize
-        let hWidth = frame.width - edgeInsets * 2
+        let hEdge = Appearance.edgeInsetsSize
+        let vEdge = Appearance.edgeInsetsVertical
+        let hWidth = frame.width - hEdge * 2
         let labelWidth = max(0, hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - statusIcons.totalWidth)
         label.setWidth(labelWidth)
         let hHeight = max(appIcon.frame.height, TilesView.layoutCache.labelHeight)
-        statusIcons.layoutIcons(hWidth: hWidth, hHeight: hHeight, edgeInsets: edgeInsets)
+        let isLTR = App.shared.userInterfaceLayoutDirection == .leftToRight
+        assignIfDifferent(&appIcon.frame.origin, NSPoint(
+            x: isLTR ? hEdge : hEdge + hWidth - appIcon.frame.width,
+            y: vEdge + ((hHeight - appIcon.frame.height) / 2).rounded()
+        ))
+        statusIcons.layoutIcons(hWidth: hWidth, hHeight: hHeight, horizontalEdgeInset: hEdge, verticalEdgeInset: vEdge)
         let labelX: CGFloat
-        if App.shared.userInterfaceLayoutDirection == .leftToRight {
+        if isLTR {
             labelX = appIcon.frame.maxX + Appearance.appIconLabelSpacing
         } else {
-            labelX = edgeInsets + hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - labelWidth
+            labelX = hEdge + hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - labelWidth
         }
         assignIfDifferent(&label.frame.origin.x, labelX)
-        assignIfDifferent(&label.frame.origin.y, edgeInsets + ((hHeight - TilesView.layoutCache.labelHeight) / 2).rounded())
+        assignIfDifferent(&label.frame.origin.y, vEdge + ((hHeight - TilesView.layoutCache.labelHeight) / 2).rounded())
+        updateWindowlessAppIndicatorPosition()
+        updateDockLabelIconPosition()
         applySearchHighlight()
     }
 
     private func updatePositions() {
-        let edgeInsets = Appearance.edgeInsetsSize
-        assignIfDifferent(&appIcon.frame.origin, NSPoint(x: edgeInsets, y: edgeInsets))
+        let hEdge = Appearance.edgeInsetsSize
+        let vEdge = Appearance.edgeInsetsVertical
+        assignIfDifferent(&appIcon.frame.origin, NSPoint(x: hEdge, y: vEdge))
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) != .appIcons {
-            let hWidth = frame.width - edgeInsets * 2
+            let hWidth = frame.width - hEdge * 2
             let hHeight = max(appIcon.frame.height, TilesView.layoutCache.labelHeight)
-            if App.shared.userInterfaceLayoutDirection == .rightToLeft {
-                assignIfDifferent(&appIcon.frame.origin.x, edgeInsets + hWidth - appIcon.frame.width)
-            }
-            statusIcons.layoutIcons(hWidth: hWidth, hHeight: hHeight, edgeInsets: edgeInsets)
+            let isLTR = App.shared.userInterfaceLayoutDirection == .leftToRight
+            assignIfDifferent(&appIcon.frame.origin, NSPoint(
+                x: isLTR ? hEdge : hEdge + hWidth - appIcon.frame.width,
+                y: vEdge + ((hHeight - appIcon.frame.height) / 2).rounded()
+            ))
+            statusIcons.layoutIcons(hWidth: hWidth, hHeight: hHeight, horizontalEdgeInset: hEdge, verticalEdgeInset: vEdge)
             let labelWidth = hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - statusIcons.totalWidth
             let labelX: CGFloat
-            if App.shared.userInterfaceLayoutDirection == .leftToRight {
+            if isLTR {
                 labelX = appIcon.frame.maxX + Appearance.appIconLabelSpacing
             } else {
-                labelX = edgeInsets + hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - labelWidth
+                labelX = hEdge + hWidth - appIcon.frame.width - Appearance.appIconLabelSpacing - labelWidth
             }
             assignIfDifferent(&label.frame.origin.x, labelX)
-            assignIfDifferent(&label.frame.origin.y, edgeInsets + ((hHeight - TilesView.layoutCache.labelHeight) / 2).rounded())
+            assignIfDifferent(&label.frame.origin.y, vEdge + ((hHeight - TilesView.layoutCache.labelHeight) / 2).rounded())
         }
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .thumbnails {
             let hHeight = max(appIcon.frame.height, TilesView.layoutCache.labelHeight)
-            assignIfDifferent(&thumbnail.frame.origin, NSPoint(x: edgeInsets, y: edgeInsets + hHeight + Appearance.intraCellPadding))
+            assignIfDifferent(&thumbnail.frame.origin, NSPoint(x: hEdge, y: vEdge + hHeight + Appearance.intraCellPadding))
             thumbnail.centerInSuperlayer(x: true)
         }
         updateWindowlessAppIndicatorPosition()
@@ -657,7 +691,9 @@ class TileView: FlippedView {
     }
 
     private func windowlessIndicatorYPosition() -> CGFloat {
-        let verticalOffset = Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .titles ? CGFloat(5) : CGFloat(10)
+        let verticalOffset = Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .titles
+            ? min(CGFloat(5), Appearance.edgeInsetsVertical + 2)
+            : CGFloat(10)
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .thumbnails {
             return (thumbnail.frame.maxY - windowlessAppIndicator.frame.height + verticalOffset).rounded()
         }
@@ -807,7 +843,7 @@ class TileView: FlippedView {
 
     static func height(_ labelHeight: CGFloat) -> CGFloat {
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .titles {
-            return max(TileView.iconSize().height, labelHeight) + Appearance.edgeInsetsSize * 2
+            return max(TileView.iconSize().height, ceil(labelHeight)) + Appearance.edgeInsetsVertical * 2
         } else if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .appIcons {
             return TileView.iconSize().height + Appearance.edgeInsetsSize * 2 + Appearance.intraCellPadding * 2 + labelHeight
         }

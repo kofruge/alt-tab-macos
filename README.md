@@ -64,6 +64,22 @@ By default, the vertical scrollbar is visible during scrolling. If you prefer to
   defaults delete com.lwouis.alt-tab-macos hideScrollbar
   ```
 
+### Titles List Density (`titlesListDensity`)
+
+Configurable in **Settings → Appearance → Max list items** (enabled when using the **Titles** style) or via `defaults`:
+
+- **Default** (`default` or `0`): Standard Titles spacing (~44 rows on a 16" MacBook Pro).
+- **More** (`more` or `1`): Reclaims vertical chrome/padding first (fitting ~51–58 rows with full `12pt` text and `16pt` icons), then scales down to `11pt` text and `14pt` icons in `Auto` / `Small` if still overflowing.
+- **Most** (`most` or `2`): Reclaims vertical chrome/padding first, then scales down to `10pt` text and `12pt` icons in `Auto` / `Small` when overflowing.
+
+```bash
+defaults write com.lwouis.alt-tab-macos titlesListDensity -string more
+# or: default | more | most (or 0 | 1 | 2)
+
+# Restore default
+defaults delete com.lwouis.alt-tab-macos titlesListDensity
+```
+
 ---
 
 ## Building Releases with GitHub Actions CI

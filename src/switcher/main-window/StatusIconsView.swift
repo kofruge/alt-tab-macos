@@ -100,13 +100,13 @@ class StatusIconsView: FlippedView {
 
     var spaceVisible: Bool { icons[Self.spaceIdx].visible }
 
-    func layoutIcons(hWidth: CGFloat, hHeight: CGFloat, edgeInsets: CGFloat) {
+    func layoutIcons(hWidth: CGFloat, hHeight: CGFloat, horizontalEdgeInset: CGFloat, verticalEdgeInset: CGFloat) {
         let indicatorSpace = totalWidth
         assignIfDifferent(&frame.size.width, indicatorSpace)
         assignIfDifferent(&frame.size.height, hHeight)
         let isLTR = App.shared.userInterfaceLayoutDirection == .leftToRight
-        assignIfDifferent(&frame.origin.x, isLTR ? edgeInsets + hWidth - indicatorSpace : edgeInsets)
-        assignIfDifferent(&frame.origin.y, edgeInsets)
+        assignIfDifferent(&frame.origin.x, isLTR ? horizontalEdgeInset + hWidth - indicatorSpace : horizontalEdgeInset)
+        assignIfDifferent(&frame.origin.y, verticalEdgeInset)
         tooltipsDirty = true
         needsDisplay = true
     }

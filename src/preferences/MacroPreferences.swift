@@ -353,6 +353,43 @@ enum AppearanceSizePreference: CaseIterable, SfSymbolMacroPreference {
     }
 }
 
+/// Controls how densely rows in the `.titles` (mini-mode) list pack when windows exceed screen height.
+///
+/// - What: Three progressive tiers (`Default`, `More`, `Most`) mapping to `TitlesDensityMode`, plus
+///   string parsing so `defaults write` accepts both names (`more`, `most`) and indices (`1`, `2`).
+/// - Why: Lets users keep stock spacing for normal lists while compressing vertical chrome first and
+///   typography second (only when needed) to fit 50+ items without scrolling.
+enum TitlesListDensityPreference: CaseIterable, StringParseableMacroPreference {
+    case `default`
+    case more
+    case most
+
+    var localizedString: LocalizedString {
+        switch self {
+            case .default: return NSLocalizedString("Default", comment: "")
+            case .more: return NSLocalizedString("More", comment: "")
+            case .most: return NSLocalizedString("Most", comment: "")
+        }
+    }
+
+    var densityMode: TitlesDensityMode {
+        switch self {
+            case .default: return .default
+            case .more: return .more
+            case .most: return .most
+        }
+    }
+
+    static func fromPreferenceString(_ string: String) -> TitlesListDensityPreference? {
+        guard let mode = TitlesDensityMode.parse(string) else { return nil }
+        switch mode {
+            case .default: return .default
+            case .more: return .more
+            case .most: return .most
+        }
+    }
+}
+
 enum AppearanceThemePreference: CaseIterable, SfSymbolMacroPreference {
     case light
     case dark
@@ -437,6 +474,11 @@ enum ExceptionIgnorePreference: String/* required for jsonEncode */, CaseIterabl
 // we don't want to store every value in UserDefaults as the user could change them and contradict the macro
 protocol MacroPreference {
     var localizedString: LocalizedString { get }
+}
+
+/// Allows UserDefaults macro preferences to accept named CLI values (e.g. `more`) alongside indices.
+protocol StringParseableMacroPreference: MacroPreference {
+    static func fromPreferenceString(_ string: String) -> Self?
 }
 
 protocol SfSymbolMacroPreference: MacroPreference {
